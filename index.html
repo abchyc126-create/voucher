@@ -1,0 +1,528 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>灵驭代金券 | CRM联动·售后通过自动发券</title>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body { background: #f0f2f8; font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif; padding: 20px; }
+    .app { max-width: 1400px; margin: 0 auto; }
+    .nav { background: white; border-radius: 40px; padding: 8px 20px; margin-bottom: 24px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; box-shadow: 0 2px 6px rgba(0,0,0,0.05); }
+    .logo { font-weight: 700; font-size: 1.4rem; background: linear-gradient(135deg, #2a6df4, #6c8eff); -webkit-background-clip: text; background-clip: text; color: transparent; }
+    .tabs { display: flex; gap: 6px; background: #f1f4fa; padding: 4px; border-radius: 40px; }
+    .tab { border: none; background: transparent; padding: 8px 20px; border-radius: 40px; cursor: pointer; font-weight: 500; }
+    .tab.active { background: white; box-shadow: 0 1px 3px rgba(0,0,0,0.1); color: #2a6df4; }
+    .page { display: none; }
+    .page.active { display: block; }
+    .card { background: white; border-radius: 24px; padding: 20px 24px; margin-bottom: 24px; border: 1px solid #e9edf4; box-shadow: 0 2px 8px rgba(0,0,0,0.02); }
+    .card-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px; flex-wrap: wrap; gap: 12px; }
+    table { width: 100%; border-collapse: collapse; font-size: 0.85rem; }
+    th, td { padding: 12px 8px; text-align: left; border-bottom: 1px solid #edf0f5; }
+    .badge { display: inline-block; padding: 4px 10px; border-radius: 30px; font-size: 0.7rem; background: #eef2ff; color: #1e3a8a; }
+    .badge-combo { background: #fef3c7; color: #b45309; }
+    .btn { border: none; background: #f0f2f5; padding: 6px 12px; border-radius: 30px; font-size: 0.75rem; cursor: pointer; transition: 0.1s; }
+    .btn-primary { background: #2a6df4; color: white; }
+    .btn-sm { padding: 4px 10px; font-size: 0.7rem; }
+    .form-row { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; margin-bottom: 20px; }
+    .field { display: flex; flex-direction: column; gap: 6px; }
+    label { font-weight: 600; font-size: 0.85rem; }
+    input, select, textarea { border: 1px solid #e2e8f0; border-radius: 14px; padding: 8px 12px; font-size: 0.85rem; }
+    .checkbox-group { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 6px; }
+    .checkbox-item { display: flex; align-items: center; gap: 6px; }
+    .combo-item-row { display: flex; gap: 12px; margin-bottom: 10px; align-items: center; }
+    .combo-item-row select { flex: 2; }
+    .combo-item-row input { width: 80px; }
+    .stat-grid { display: grid; grid-template-columns: repeat(4,1fr); gap: 16px; margin-bottom: 24px; }
+    .stat-card { background: white; border-radius: 20px; padding: 16px; text-align: center; border: 1px solid #e9edf4; }
+    .stat-number { font-size: 2rem; font-weight: 700; color: #2a6df4; }
+    .modal-mask { position: fixed; top:0;left:0;width:100%;height:100%; background: rgba(0,0,0,0.5); display: flex; align-items: center; justify-content: center; visibility: hidden; opacity: 0; transition: 0.2s; z-index: 1000; }
+    .modal-mask.active { visibility: visible; opacity: 1; }
+    .modal-container { background: white; max-width: 480px; width: 95%; border-radius: 24px; padding: 24px; }
+    hr { margin: 16px 0; }
+    .help-text { font-size: 12px; color: #6c757d; margin-top: 4px; }
+    .auto-trigger { background: #fefce8; border: 1px solid #fde047; border-radius: 20px; padding: 16px; margin-top: 16px; }
+    @media (max-width: 700px) { .form-row { grid-template-columns: 1fr; } .stat-grid { grid-template-columns: 1fr 1fr; } }
+  </style>
+</head>
+<body>
+<div class="app">
+  <div class="nav">
+    <div class="logo">🎫 灵驭·代金券引擎 (CRM联动·售后通过自动发券)</div>
+    <div class="tabs">
+      <button class="tab active" data-page="list">📋 代金券列表</button>
+      <button class="tab" data-page="create">✚ 新建/编辑券</button>
+      <button class="tab" data-page="stats">📊 统计看板</button>
+      <button class="tab" data-page="crm">🔄 CRM联动模拟</button>
+    </div>
+  </div>
+
+  <!-- 列表页 -->
+  <div id="listPage" class="page active">
+    <div class="card">
+      <div class="card-header">
+        <h3>🗂️ 全部券 (普通/组合)</h3>
+        <button class="btn btn-primary" id="quickCreateBtn" style="font-size: 1.2rem; padding: 6px 14px;">➕</button>
+      </div>
+      <div style="overflow-x:auto;"><table><thead><tr><th>ID/类型</th><th>名称</th><th>金额/套</th><th>发放对象</th><th>适用场景</th><th>有效期</th><th>发放统计</th><th>操作</th></tr></thead><tbody id="voucherListBody"></tbody></table></div>
+    </div>
+  </div>
+
+  <!-- 新建/编辑页 -->
+  <div id="createPage" class="page">
+    <div class="card">
+      <div class="card-header"><h3>⚙️ 配置代金券 (支持组合券 & 动态对象/场景/产品)</h3></div>
+      <form id="voucherForm">
+        <input type="hidden" id="editId">
+        <div class="form-row">
+          <div class="field"><label>券名称 *</label><input id="name" placeholder="例：售后司机300组合礼包"></div>
+          <div class="field"><label>券类型 *</label><select id="voucherType"><option value="normal">普通券(固定金额)</option><option value="combo">组合券(一套含多张产品券)</option></select></div>
+        </div>
+        <div id="normalFields">
+          <div class="form-row"><div class="field"><label>抵扣金额(元)</label><input id="amount" type="number" value="300"></div><div class="field"><label>计划总量(张)</label><input id="totalStock" type="number" value="2000"></div></div>
+          <div class="field"><label>关联专属产品(可选)</label><select id="productBindSelect"><option value="">-- 通用券 --</option></select><button type="button" id="addProductBtn" class="btn btn-sm" style="margin-top:6px;">+ 新增专属产品</button></div>
+        </div>
+        <div id="comboFields" style="display:none;">
+          <div class="field"><label>组合内子券 (从专属产品库中选择)</label><div id="comboItemsContainer"></div><button type="button" id="addComboItemBtn" class="btn btn-sm">+ 添加子券</button></div>
+          <div class="field"><label>组合套数库存 (套)</label><input id="comboStock" type="number" value="800"></div>
+          <div class="help-text">💡 发放一套组合券，会同时增加每个子券对应数量的发放量。</div>
+        </div>
+        <div class="field"><label>可发放对象 (多选，可动态扩展)</label><div class="checkbox-group" id="targetGroups"></div><button type="button" id="addTargetBtn" class="btn btn-sm" style="margin-top:6px;">+ 新增发放对象</button></div>
+        <div class="field"><label>适用场景 (多选，可动态扩展)</label><div class="checkbox-group" id="sceneGroups"></div><button type="button" id="addSceneBtn" class="btn btn-sm" style="margin-top:6px;">+ 新增场景</button></div>
+        <div class="form-row"><div class="field"><label>有效期开始</label><input id="startDate" type="date" value="2026-06-01"></div><div class="field"><label>有效期结束</label><input id="endDate" type="date" value="2026-08-31"></div></div>
+        <hr><div style="display:flex; gap:12px; justify-content:flex-end;"><button type="button" class="btn" id="resetBtn">重置</button><button type="submit" class="btn btn-primary">💾 保存代金券</button></div>
+      </form>
+    </div>
+  </div>
+
+  <!-- 统计看板 -->
+  <div id="statsPage" class="page"><div class="stat-grid" id="globalStats"></div><div class="card"><h3>📈 每张券详细统计</h3><div style="overflow-x:auto;"><td><thead><tr><th>券名称</th><th>总库存</th><th>已发放</th><th>已使用</th><th>剩余未使用</th><th>使用率</th></tr></thead><tbody id="statTableBody"></tbody></table></div></div></div>
+
+  <!-- CRM联动模拟页面 -->
+  <div id="crmPage" class="page">
+    <div class="card">
+      <div class="card-header"><h3>🔄 CRM售后单通过 → 自动发放代金券 (模拟)</h3></div>
+      <div class="auto-trigger">
+        <h4>📌 模拟售后单事件</h4>
+        <div class="form-row">
+          <div class="field"><label>售后单号</label><input id="mockAfterSaleNo" placeholder="如: AS202606010001"></div>
+          <div class="field"><label>关联司机手机号</label><input id="mockDriverPhone" placeholder="手机号"></div>
+        </div>
+        <div class="form-row">
+          <div class="field"><label>选择要发放的代金券</label><select id="mockVoucherSelect"></select></div>
+          <div class="field"><label>发放对象角色</label><select id="mockRoleSelect"><option>司机</option><option>合伙人</option><option>门店</option></select></div>
+        </div>
+        <div class="field" style="margin-top: 8px;"><label>可选：填写说明</label><span class="help-text">实际对接中，CRM售后单状态变更为“已通过”时，回调此系统并发券</span></div>
+        <div style="display: flex; gap: 12px; margin-top: 16px;"><button id="triggerAutoSendBtn" class="btn btn-primary">▶ 模拟售后单通过并自动发券</button><button id="clearMockForm" class="btn">清空</button></div>
+        <div class="help-text" style="margin-top: 12px;">💡 模拟逻辑：点击按钮后，系统会自动执行发券操作。这模拟了CRM后台售后单审核通过后触发的动作。</div>
+      </div>
+      <div class="card" style="margin-top: 16px;">
+        <h4>📋 最近触发的售后单记录</h4>
+        <div style="max-height: 200px; overflow-y: auto;"><table style="width:100%"><thead><tr><th>时间</th><th>售后单号</th><th>手机号</th><th>券名称</th><th>发放数量</th></tr></thead><tbody id="recentTriggerTable"></tbody></table></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- 定向发放弹窗 (含售后单号) -->
+<div id="directModal" class="modal-mask"><div class="modal-container"><h4>📱 定向发放代金券</h4><div class="field"><label>📞 手机号 (多个用逗号/换行)</label><textarea id="directPhones" rows="2" placeholder="13800138000,13912345678"></textarea></div><div class="field"><label>👥 发放给角色</label><select id="directRole"><option>司机</option><option>合伙人</option><option>门店</option></select></div><div class="field"><label>🔖 售后单号 (必填，关联售后)</label><input id="afterSaleNo" placeholder="例: AS202606010001"></div><div class="modal-actions" style="display:flex; justify-content:flex-end; gap:10px; margin-top:16px;"><button id="cancelDirectBtn" class="btn">取消</button><button id="confirmDirectBtn" class="btn btn-primary">确认发放</button></div></div></div>
+
+<script>
+  // ======================= 全局动态配置项 =======================
+  let customTargets = ['司机群体', '售后人员', '门店老板群体', '代理商群体', '合伙人群体'];
+  let customScenes = ['积分商城', '购买设备', '专属服务', '会员特权'];
+  let customProducts = [
+    "重卡救星N1（抵扣66元现金）",
+    "重卡救星P2E（抵扣88元现金）",
+    "CPI05充电逆变一体机（抵扣100元现金）",
+    "卡尔酷定制酒（抵扣30元现金）",
+    "平头哥毛绒玩具（抵扣10元现金）",
+    "卡尔酷定制保温杯（抵扣6元现金）"
+  ];
+
+  let vouchers = [];
+  let triggerRecords = [];   // 存储售后单触发记录
+
+  function addTriggerRecord(afterSaleNo, phone, voucherName, quantity) {
+    triggerRecords.unshift({ time: new Date().toLocaleString(), afterSaleNo, phone, voucherName, quantity });
+    if (triggerRecords.length > 20) triggerRecords.pop();
+    renderTriggerRecords();
+  }
+
+  function renderVoucherList() {
+    const tbody = document.getElementById('voucherListBody');
+    if (!tbody) return;
+    tbody.innerHTML = '';
+    vouchers.forEach(v => {
+      const isCombo = v.isCombo === true;
+      const typeBadge = isCombo ? '<span class="badge badge-combo">🎁 组合券</span>' : '<span class="badge">普通券</span>';
+      const amountDisplay = isCombo ? `${v.amount}元/套` : `${v.amount}元`;
+      const stockDisplay = isCombo ? `${v.issuedCount}/${v.totalStock}套` : `${v.issuedCount}/${v.totalStock}张`;
+      const usedDisplay = isCombo ? `已用套:${v.usedCount}` : `已用:${v.usedCount}`;
+      const status = new Date(v.endDate) > new Date() ? '生效中' : '已过期';
+      const statusBadge = status === '生效中' ? '<span class="badge" style="background:#dcfce7;color:#166534;">生效中</span>' : '<span class="badge">已过期</span>';
+      const row = document.createElement('tr');
+      row.innerHTML = `
+        <td><strong>${v.id}</strong><br>${typeBadge}</td>
+        <td>${v.name}</td>
+        <td>${amountDisplay}</td>
+        <td><div style="display:flex; flex-wrap:wrap; gap:4px;">${v.targetList.map(t => `<span class="badge" style="background:#f1f5f9;">${t}</span>`).join('')}</div></td>
+        <td>${v.sceneList.map(s => `<span class="badge" style="background:#e6f0ff;">${s}</span>`).join('')}</div></td>
+        <td>${v.startDate.slice(5)}~${v.endDate.slice(5)}<br>${statusBadge}</td>
+        <td>${stockDisplay}<br><small>${usedDisplay}</small></td>
+        <td><div style="display:flex; gap:6px; flex-wrap:wrap;">
+          <button class="btn btn-sm btn-direct" data-id="${v.id}">📤 定向发放</button>
+          <button class="btn btn-sm btn-quick" data-id="${v.id}">⚡ 直接发放</button>
+          <button class="btn btn-sm btn-use" data-id="${v.id}">✅ 后台核销一张</button>
+          <button class="btn btn-sm btn-edit" data-id="${v.id}">编辑</button>
+          <button class="btn btn-sm btn-del" data-id="${v.id}" style="background:#fee2e2;">删除券</button>
+        </div></div></td>
+      `;
+      tbody.appendChild(row);
+    });
+    // 事件绑定
+    document.querySelectorAll('.btn-quick').forEach(btn => btn.onclick = (e) => { e.stopPropagation(); handleQuickIssue(btn.dataset.id); });
+    document.querySelectorAll('.btn-direct').forEach(btn => btn.onclick = (e) => { e.stopPropagation(); openDirectModal(btn.dataset.id); });
+    document.querySelectorAll('.btn-use').forEach(btn => btn.onclick = (e) => { e.stopPropagation(); handleUse(btn.dataset.id); });
+    document.querySelectorAll('.btn-edit').forEach(btn => btn.onclick = (e) => { e.stopPropagation(); editVoucher(btn.dataset.id); });
+    document.querySelectorAll('.btn-del').forEach(btn => btn.onclick = (e) => { e.stopPropagation(); deleteVoucher(btn.dataset.id); });
+  }
+
+  // 核心发券函数
+  function sendVoucher(voucherId, quantity, role, afterSaleNo, phoneNumbers) {
+    const v = vouchers.find(x => x.id === voucherId);
+    if (!v) return { success: false, msg: "券不存在" };
+    const count = quantity;
+    if (v.isCombo) {
+      if (v.issuedCount + count > v.totalStock) return { success: false, msg: `组合券库存不足，剩余${v.totalStock - v.issuedCount}套` };
+      v.issuedCount += count;
+      if (v.comboItems) {
+        v.comboItems.forEach(item => {
+          const sub = vouchers.find(s => s.id === item.subVoucherId);
+          if (sub) sub.issuedCount += item.quantity * count;
+        });
+      }
+    } else {
+      if (v.issuedCount + count > v.totalStock) return { success: false, msg: `普通券库存不足，剩余${v.totalStock - v.issuedCount}张` };
+      v.issuedCount += count;
+    }
+    renderAll();
+    return { success: true, msg: "发放成功" };
+  }
+
+  function handleQuickIssue(id) {
+    const v = vouchers.find(x => x.id === id);
+    if (!v) return;
+    if (v.isCombo) {
+      if (v.issuedCount >= v.totalStock) { alert(`组合券库存不足`); return; }
+      v.issuedCount += 1;
+      if (v.comboItems) v.comboItems.forEach(item => { const sub = vouchers.find(s => s.id === item.subVoucherId); if (sub) sub.issuedCount += item.quantity; });
+      renderAll();
+      alert(`✅ 组合券发放1套成功`);
+    } else {
+      if (v.issuedCount >= v.totalStock) { alert(`库存不足`); return; }
+      v.issuedCount += 1;
+      renderAll();
+      alert(`✅ 普通券发放1张`);
+    }
+  }
+
+  function handleUse(id) {
+    const v = vouchers.find(x => x.id === id);
+    if (!v) return;
+    if (v.isCombo) {
+      if (v.usedCount >= v.issuedCount) { alert(`无可核销的组合套数`); return; }
+      v.usedCount += 1;
+      renderAll();
+      alert(`核销组合券1套成功，剩余可用${v.issuedCount - v.usedCount}套`);
+    } else {
+      if (v.usedCount >= v.issuedCount) { alert(`已无可核销的券`); return; }
+      v.usedCount += 1;
+      renderAll();
+      alert(`核销成功，剩余${v.issuedCount - v.usedCount}张`);
+    }
+  }
+
+  function deleteVoucher(id) {
+    if (!confirm('确定删除该券？该操作不可恢复。')) return;
+    const idx = vouchers.findIndex(v => v.id === id);
+    if (idx !== -1) { vouchers.splice(idx, 1); renderAll(); alert('已删除'); }
+  }
+
+  function editVoucher(id) {
+    const v = vouchers.find(x => x.id === id);
+    if (!v) return;
+    document.getElementById('editId').value = v.id;
+    document.getElementById('name').value = v.name;
+    document.getElementById('voucherType').value = v.isCombo ? 'combo' : 'normal';
+    toggleComboFields(v.isCombo);
+    if (v.isCombo) {
+      document.getElementById('comboStock').value = v.totalStock;
+      renderComboItems(v.comboItems || []);
+    } else {
+      document.getElementById('amount').value = v.amount;
+      document.getElementById('totalStock').value = v.totalStock;
+      const productSelect = document.getElementById('productBindSelect');
+      if (productSelect) productSelect.value = v.productBind || '';
+    }
+    document.getElementById('startDate').value = v.startDate;
+    document.getElementById('endDate').value = v.endDate;
+    renderTargetCheckboxes(v.targetList);
+    renderSceneCheckboxes(v.sceneList);
+    const createTab = document.querySelector('.tab[data-page="create"]');
+    if (createTab) createTab.click();
+  }
+
+  function saveVoucher(e) {
+    e.preventDefault();
+    const editId = document.getElementById('editId').value;
+    const name = document.getElementById('name').value.trim();
+    const type = document.getElementById('voucherType').value;
+    const isCombo = type === 'combo';
+    const startDate = document.getElementById('startDate').value;
+    const endDate = document.getElementById('endDate').value;
+    const targetList = Array.from(document.querySelectorAll('#targetGroups input:checked')).map(cb => cb.value);
+    const sceneList = Array.from(document.querySelectorAll('#sceneGroups input:checked')).map(cb => cb.value);
+    if (!name || !startDate || !endDate) { alert('请填写完整'); return; }
+    if (new Date(startDate) > new Date(endDate)) { alert('有效期错误'); return; }
+
+    if (isCombo) {
+      const comboStock = parseInt(document.getElementById('comboStock').value);
+      if (!comboStock || comboStock <= 0) { alert('组合套数库存必须 >0'); return; }
+      const comboItems = [];
+      const rows = document.querySelectorAll('.combo-item-row');
+      if (rows.length === 0) { alert('请至少添加一个子券'); return; }
+      rows.forEach(row => {
+        const select = row.querySelector('.combo-product-select');
+        const qty = row.querySelector('.combo-qty');
+        if (select && select.value && qty) {
+          const productName = select.value;
+          const quantity = parseInt(qty.value) || 1;
+          let sub = vouchers.find(v => !v.isCombo && v.name === productName);
+          if (!sub) {
+            const amount = parseInt(productName.match(/\d+/)?.[0] || 0);
+            sub = { id: `SUB_${Date.now()}_${Math.random()}`, name: productName, amount, targetList: [], sceneList: [], productBind: productName, isCombo: false, totalStock: 999999, issuedCount: 0, usedCount: 0, startDate, endDate, createdAt: new Date().toISOString() };
+            vouchers.push(sub);
+          }
+          comboItems.push({ productName, quantity, subVoucherId: sub.id });
+        }
+      });
+      if (comboItems.length === 0) { alert('请至少添加一个有效的子券'); return; }
+      const totalAmount = comboItems.reduce((sum, it) => sum + (parseInt(it.productName.match(/\d+/)?.[0] || 0) * it.quantity), 0);
+      if (editId) {
+        const idx = vouchers.findIndex(v => v.id === editId);
+        if (idx !== -1) vouchers[idx] = { ...vouchers[idx], name, targetList, sceneList, startDate, endDate, totalStock: comboStock, comboItems, amount: totalAmount };
+      } else {
+        const newId = `C${Date.now().toString().slice(-6)}`;
+        vouchers.push({ id: newId, name, amount: totalAmount, isCombo: true, comboItems, targetList, sceneList, totalStock: comboStock, issuedCount: 0, usedCount: 0, startDate, endDate, createdAt: new Date().toISOString() });
+      }
+    } else {
+      const amount = parseFloat(document.getElementById('amount').value);
+      const totalStock = parseInt(document.getElementById('totalStock').value);
+      const productBind = document.getElementById('productBindSelect').value;
+      if (isNaN(amount) || amount <= 0 || isNaN(totalStock) || totalStock <= 0) { alert('金额和库存必须有效'); return; }
+      if (editId) {
+        const idx = vouchers.findIndex(v => v.id === editId);
+        if (idx !== -1) vouchers[idx] = { ...vouchers[idx], name, amount, targetList, sceneList, productBind, totalStock, startDate, endDate };
+      } else {
+        const newId = `V${Date.now().toString().slice(-8)}`;
+        vouchers.push({ id: newId, name, amount, targetList, sceneList, productBind, totalStock, issuedCount: 0, usedCount: 0, startDate, endDate, isCombo: false, createdAt: new Date().toISOString() });
+      }
+    }
+    renderAll();
+    alert('保存成功');
+    document.getElementById('voucherForm').reset();
+    document.getElementById('editId').value = '';
+    const listTab = document.querySelector('.tab[data-page="list"]');
+    if (listTab) listTab.click();
+  }
+
+  // UI 渲染函数
+  function renderTargetCheckboxes(selected = []) {
+    const container = document.getElementById('targetGroups');
+    if (!container) return;
+    container.innerHTML = customTargets.map(opt => `<label class="checkbox-item"><input type="checkbox" value="${opt}" ${selected.includes(opt) ? 'checked' : ''}> ${opt}</label>`).join('');
+  }
+  function renderSceneCheckboxes(selected = []) {
+    const container = document.getElementById('sceneGroups');
+    if (!container) return;
+    container.innerHTML = customScenes.map(sc => `<label class="checkbox-item"><input type="checkbox" value="${sc}" ${selected.includes(sc) ? 'checked' : ''}> ${sc}</label>`).join('');
+  }
+  function refreshProductSelect() {
+    const select = document.getElementById('productBindSelect');
+    if (select) {
+      const cur = select.value;
+      select.innerHTML = '<option value="">-- 通用券 --</option>' + customProducts.map(p => `<option value="${p}">${p}</option>`).join('');
+      if (cur && customProducts.includes(cur)) select.value = cur;
+    }
+  }
+  function refreshVoucherSelect() {
+    const select = document.getElementById('mockVoucherSelect');
+    if (select) {
+      select.innerHTML = '';
+      vouchers.forEach(v => { select.appendChild(new Option(`${v.name} (${v.isCombo ? '组合券' : '普通券'})`, v.id)); });
+    }
+  }
+  function renderComboItems(items = []) {
+    const container = document.getElementById('comboItemsContainer');
+    if (!container) return;
+    container.innerHTML = '';
+    if (items.length === 0) items = [{ productName: customProducts[0], quantity: 1 }];
+    items.forEach(item => addComboItemRow(item.productName, item.quantity));
+  }
+  function addComboItemRow(selectedProduct = '', qty = 1) {
+    const container = document.getElementById('comboItemsContainer');
+    if (!container) return;
+    const div = document.createElement('div'); div.className = 'combo-item-row';
+    const select = document.createElement('select'); select.className = 'combo-product-select';
+    customProducts.forEach(p => { const opt = new Option(p, p); if (p === selectedProduct) opt.selected = true; select.appendChild(opt); });
+    const qtyInput = document.createElement('input'); qtyInput.type = 'number'; qtyInput.value = qty; qtyInput.min = 1; qtyInput.className = 'combo-qty'; qtyInput.style.width = '80px';
+    const delBtn = document.createElement('button'); delBtn.textContent = '删除'; delBtn.type = 'button'; delBtn.className = 'btn btn-sm'; delBtn.onclick = () => div.remove();
+    div.append(select, qtyInput, delBtn); container.appendChild(div);
+  }
+  function toggleComboFields(isCombo) {
+    const normalDiv = document.getElementById('normalFields');
+    const comboDiv = document.getElementById('comboFields');
+    if (normalDiv) normalDiv.style.display = isCombo ? 'none' : 'grid';
+    if (comboDiv) comboDiv.style.display = isCombo ? 'block' : 'none';
+  }
+  function addNewTarget() { let val = prompt('请输入新的发放对象名称'); if (val && !customTargets.includes(val)) { customTargets.push(val); renderTargetCheckboxes(); } }
+  function addNewScene() { let val = prompt('新适用场景名称'); if (val && !customScenes.includes(val)) { customScenes.push(val); renderSceneCheckboxes(); } }
+  function addNewProduct() { let val = prompt('新专属产品名称 (如: 保养券抵扣50元)'); if (val && !customProducts.includes(val)) { customProducts.push(val); refreshProductSelect(); } }
+
+  function renderStatPage() {
+    let totalPlan = 0, totalIssued = 0, totalUsed = 0;
+    vouchers.forEach(v => { totalPlan += v.totalStock; totalIssued += v.issuedCount; totalUsed += v.usedCount; });
+    const globalDiv = document.getElementById('globalStats');
+    if (globalDiv) globalDiv.innerHTML = `<div class="stat-card"><div class="stat-number">${totalPlan}</div><div>总计划库存</div></div><div class="stat-card"><div class="stat-number">${totalIssued}</div><div>已发放总数</div></div><div class="stat-card"><div class="stat-number">${totalUsed}</div><div>已使用总数</div></div><div class="stat-card"><div class="stat-number">${totalIssued - totalUsed}</div><div>剩余未使用</div></div>`;
+    const tbody = document.getElementById('statTableBody');
+    if (tbody) {
+      tbody.innerHTML = '';
+      vouchers.forEach(v => { const remain = v.issuedCount - v.usedCount; const rate = v.issuedCount === 0 ? 0 : ((v.usedCount / v.issuedCount) * 100).toFixed(1); tbody.innerHTML += `<tr><td><strong>${v.name}</strong><br><small>${v.id}</small></td><td>${v.totalStock}</td><td>${v.issuedCount}</td><td>${v.usedCount}</td><td>${remain}</td><td>${rate}%</td></tr>`; });
+    }
+  }
+  function renderTriggerRecords() {
+    const tbody = document.getElementById('recentTriggerTable');
+    if (tbody) {
+      tbody.innerHTML = '';
+      triggerRecords.slice(0, 10).forEach(rec => { tbody.innerHTML += `<tr><td>${rec.time}</td><td>${rec.afterSaleNo}</td><td>${rec.phone}</td><td>${rec.voucherName}</td><td>${rec.quantity}</td>`; });
+    }
+  }
+  function renderAll() { renderVoucherList(); renderStatPage(); refreshVoucherSelect(); renderTriggerRecords(); }
+
+  // 定向发放
+  let pendingVoucherId = null;
+  function openDirectModal(id) { pendingVoucherId = id; document.getElementById('directPhones').value = ''; document.getElementById('afterSaleNo').value = ''; document.getElementById('directModal').classList.add('active'); }
+  function closeDirectModal() { document.getElementById('directModal').classList.remove('active'); pendingVoucherId = null; }
+  function confirmDirectIssue() {
+    const v = vouchers.find(v => v.id === pendingVoucherId);
+    if (!v) { alert('券不存在'); closeDirectModal(); return; }
+    const phonesRaw = document.getElementById('directPhones').value.trim();
+    const phones = phonesRaw ? phonesRaw.split(/[ ,\n]+/).filter(p => p) : [];
+    const role = document.getElementById('directRole').value;
+    const afterSaleNo = document.getElementById('afterSaleNo').value.trim();
+    if (!afterSaleNo) { alert('售后单号不能为空'); return; }
+    const count = phones.length || 1;
+    if (v.isCombo) {
+      if (v.issuedCount + count > v.totalStock) { alert(`组合券库存不足`); closeDirectModal(); return; }
+      v.issuedCount += count;
+      if (v.comboItems) v.comboItems.forEach(item => { const sub = vouchers.find(s => s.id === item.subVoucherId); if (sub) sub.issuedCount += item.quantity * count; });
+    } else {
+      if (v.issuedCount + count > v.totalStock) { alert(`库存不足`); closeDirectModal(); return; }
+      v.issuedCount += count;
+    }
+    renderAll();
+    addTriggerRecord(afterSaleNo, phones.join(',') || '无', v.name, count);
+    alert(`定向发放成功！关联售后单号:${afterSaleNo}`);
+    closeDirectModal();
+  }
+
+  // CRM 模拟自动触发
+  function simulateAutoSend() {
+    const afterSaleNo = document.getElementById('mockAfterSaleNo').value.trim();
+    const phone = document.getElementById('mockDriverPhone').value.trim();
+    const voucherId = document.getElementById('mockVoucherSelect').value;
+    const role = document.getElementById('mockRoleSelect').value;
+    if (!afterSaleNo) { alert('请输入售后单号'); return; }
+    if (!phone) { alert('请输入司机手机号'); return; }
+    if (!voucherId) { alert('请选择代金券'); return; }
+    const v = vouchers.find(v => v.id === voucherId);
+    if (!v) { alert('券不存在'); return; }
+    const result = sendVoucher(voucherId, 1, role, afterSaleNo, phone);
+    if (result.success) {
+      addTriggerRecord(afterSaleNo, phone, v.name, 1);
+      alert(`✅ 模拟售后单通过，已自动发放【${v.name}】给 ${phone}，售后单号 ${afterSaleNo}`);
+      renderAll();
+    } else {
+      alert(`发放失败: ${result.msg}`);
+    }
+  }
+
+  function initMockData() {
+    const now = new Date().toISOString();
+    const subProducts = customProducts.map((prod, idx) => ({
+      id: `SUB_${idx+1}`, name: prod, amount: parseInt(prod.match(/\d+/)?.[0] || 0), targetList: ["司机群体"], sceneList: ["积分商城"], productBind: prod, isCombo: false, totalStock: 5000, issuedCount: 180, usedCount: 72, startDate: "2026-06-01", endDate: "2026-12-31", createdAt: now
+    }));
+    const comboExample = {
+      id: "COMBO_DEMO", name: "司机300元组合大礼包", amount: 300, isCombo: true,
+      comboItems: customProducts.map((prod, idx) => ({ productName: prod, quantity: 1, subVoucherId: `SUB_${idx+1}` })),
+      targetList: ["司机群体", "售后人员"], sceneList: ["积分商城", "购买设备"], totalStock: 800, issuedCount: 250, usedCount: 97, startDate: "2026-06-01", endDate: "2026-08-31", createdAt: now
+    };
+    vouchers = [...subProducts, comboExample];
+  }
+
+  function bindEvents() {
+    const voucherType = document.getElementById('voucherType');
+    if (voucherType) voucherType.addEventListener('change', e => toggleComboFields(e.target.value === 'combo'));
+    const addComboBtn = document.getElementById('addComboItemBtn');
+    if (addComboBtn) addComboBtn.addEventListener('click', () => addComboItemRow());
+    const addTargetBtn = document.getElementById('addTargetBtn');
+    if (addTargetBtn) addTargetBtn.addEventListener('click', addNewTarget);
+    const addSceneBtn = document.getElementById('addSceneBtn');
+    if (addSceneBtn) addSceneBtn.addEventListener('click', addNewScene);
+    const addProductBtn = document.getElementById('addProductBtn');
+    if (addProductBtn) addProductBtn.addEventListener('click', addNewProduct);
+    const quickCreateBtn = document.getElementById('quickCreateBtn');
+    if (quickCreateBtn) quickCreateBtn.addEventListener('click', () => { const createTab = document.querySelector('.tab[data-page="create"]'); if (createTab) createTab.click(); document.getElementById('voucherForm').reset(); document.getElementById('editId').value = ''; toggleComboFields(false); renderTargetCheckboxes(); renderSceneCheckboxes(); refreshProductSelect(); });
+    const resetBtn = document.getElementById('resetBtn');
+    if (resetBtn) resetBtn.addEventListener('click', () => { document.getElementById('voucherForm').reset(); document.getElementById('editId').value = ''; toggleComboFields(false); renderTargetCheckboxes(); renderSceneCheckboxes(); });
+    const cancelDirect = document.getElementById('cancelDirectBtn');
+    if (cancelDirect) cancelDirect.addEventListener('click', closeDirectModal);
+    const confirmDirect = document.getElementById('confirmDirectBtn');
+    if (confirmDirect) confirmDirect.addEventListener('click', confirmDirectIssue);
+    const triggerBtn = document.getElementById('triggerAutoSendBtn');
+    if (triggerBtn) triggerBtn.addEventListener('click', simulateAutoSend);
+    const clearMock = document.getElementById('clearMockForm');
+    if (clearMock) clearMock.addEventListener('click', () => { document.getElementById('mockAfterSaleNo').value = ''; document.getElementById('mockDriverPhone').value = ''; });
+    const modalBg = document.getElementById('directModal');
+    if (modalBg) modalBg.addEventListener('click', e => { if (e.target === modalBg) closeDirectModal(); });
+    const tabs = document.querySelectorAll('.tab');
+    tabs.forEach(btn => btn.addEventListener('click', () => {
+      const page = btn.dataset.page;
+      document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+      const targetPage = document.getElementById(page + 'Page');
+      if (targetPage) targetPage.classList.add('active');
+      tabs.forEach(t => t.classList.remove('active'));
+      btn.classList.add('active');
+      if (page === 'stats') renderStatPage();
+      else if (page === 'list') renderVoucherList();
+      else if (page === 'crm') { refreshVoucherSelect(); renderTriggerRecords(); }
+    }));
+    const form = document.getElementById('voucherForm');
+    if (form) form.addEventListener('submit', saveVoucher);
+  }
+
+  function init() {
+    initMockData();
+    renderTargetCheckboxes();
+    renderSceneCheckboxes();
+    refreshProductSelect();
+    renderAll();
+    bindEvents();
+    toggleComboFields(false);
+    refreshVoucherSelect();
+  }
+  init();
+</script>
+</body>
+</html>
